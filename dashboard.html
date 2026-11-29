@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel LAN</title>
+<style>
+  :root {
+    --bg: #e9edf1; --panel: #f7f9fb; --ink: #17232e; --muted: #5d6b78;
+    --line: #cdd5dc; --on: #0b7a6b; --off: #d3dae0; --warn: #a8661a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: Bahnschrift, "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 48px; }
+  header { display: flex; justify-content: space-between; align-items: baseline;
+           gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 15px; }
+  header strong { color: var(--ink); font-size: 18px; font-weight: 600; }
+
+  .hero { display: grid; grid-template-columns: auto 1fr; gap: 40px;
+          align-items: center; margin: 28px 0; }
+  .count { font-size: clamp(88px, 16vw, 168px); line-height: .9; font-weight: 600;
+           letter-spacing: -.04em; color: var(--on); }
+  .count-label { margin-top: 10px; font-size: 18px; }
+  .count-sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+  /* Mapa da faixa: uma célula por endereço .1 a .254 */
+  .map { display: grid; grid-template-columns: repeat(32, 1fr); gap: 3px; }
+  .cell { aspect-ratio: 1; background: var(--off); border-radius: 2px; }
+  .cell.on { background: var(--on); }
+  .cell.me { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .map-note { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+           overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line);
+           white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  tr:last-child td { border-bottom: 0; }
+  td.mac { font-variant-numeric: tabular-nums; }
+  .tag { color: var(--warn); }
+  .empty { padding: 28px 16px; color: var(--muted); }
+
+  @media (max-width: 720px) {
+    .hero { grid-template-columns: 1fr; gap: 24px; }
+    .map { grid-template-columns: repeat(24, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <strong>Painel LAN</strong>
+    <span id="status">Conectando ao servidor…</span>
+  </header>
+
+  <section class="hero">
+    <div>
+      <div class="count" id="count">–</div>
+      <div class="count-label">dispositivos ativos agora</div>
+      <div class="count-sub" id="subnet"></div>
+    </div>
+    <div>
+      <div class="map" id="map" aria-label="Mapa dos endereços da rede"></div>
+      <p class="map-note">Cada quadrado é um endereço da rede (.1 até .254). Verde: ativo. Contorno: este computador.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <table>
+      <thead><tr><th>Endereço IP</th><th>MAC</th><th>Nome</th><th>Ping</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty" hidden>Nenhum dispositivo encontrado ainda. A primeira varredura leva alguns segundos.</div>
+  </section>
+</main>
+
+<script>
+const map = document.getElementById("map");
+const cells = [];
+for (let i = 1; i <= 254; i++) {
+  const c = document.createElement("div");
+  c.className = "cell";
+  c.title = "." + i;
+  map.appendChild(c);
+  cells[i] = c;
+}
+
+function text(tag, value, cls) {
+  const el = document.createElement(tag);
+  el.textContent = value;
+  if (cls) el.className = cls;
+  return el;
+}
+
+async function refresh() {
+  const status = document.getElementById("status");
+  try {
+    const data = await (await fetch("/api/devices")).json();
+    const devices = data.devices;
+
+    document.getElementById("count").textContent = devices.length;
+    document.getElementById("subnet").textContent = data.subnet ? "Rede " + data.subnet : "";
+    status.textContent = data.updated
+      ? "Atualizado às " + data.updated + (data.scanning ? " · escaneando…" : "")
+      : "Fazendo a primeira varredura…";
+
+    cells.forEach(c => c && c.classList.remove("on", "me"));
+    const rows = document.getElementById("rows");
+    rows.replaceChildren();
+    for (const d of devices) {
+      const last = parseInt(d.ip.split(".")[3], 10);
+      if (cells[last]) cells[last].classList.add("on", ...(d.self ? ["me"] : []));
+      const tr = document.createElement("tr");
+      tr.append(
+        text("td", d.ip + (d.self ? " (este PC)" : "")),
+        text("td", d.mac, "mac"),
+        text("td", d.name || "–"),
+        text("td", d.ping ? "Respondeu" : "Sem resposta", d.ping ? "" : "tag")
+      );
+      rows.appendChild(tr);
+    }
+    document.getElementById("empty").hidden = devices.length > 0;
+  } catch (err) {
+    status.textContent = "Servidor fora do ar. Rode: python server.py";
+  }
+}
+
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>
