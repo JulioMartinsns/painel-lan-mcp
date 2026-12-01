@@ -1,10 +1,7 @@
 # Painel LAN com Wireshark MCP
 
-Atividade de Redes de Computadores. O projeto responde ao requisito mínimo:
 
-> **Quantos dispositivos estão ativos na rede neste momento?**
 
-Ele tem duas partes que se complementam:
 
 1. **Painel em tempo real** (`server.py` + `dashboard.html`): varre a rede local a cada 20 segundos e mostra a contagem de dispositivos ativos, um mapa da faixa de endereços e uma tabela com IP, MAC e nome.
 2. **Análise com IA** (`SKILL.md` + [Wireshark-MCP](https://github.com/bx33661/Wireshark-MCP)): uma skill que transforma a IA em analista de redes e segurança, capaz de inspecionar capturas de pacotes do Wireshark e confirmar os achados.
